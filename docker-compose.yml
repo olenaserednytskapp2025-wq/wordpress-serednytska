@@ -1,0 +1,61 @@
+services:
+  db-serednytska:
+    image: mysql:8.0
+    container_name: db-serednytska
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    volumes:
+      - dbdata:/var/lib/mysql
+    command: '--default-authentication-plugin=mysql_native_password'
+    networks:
+      - app-network
+
+  wordpress-serednytska:
+    depends_on:
+      - db-serednytska
+    image: wordpress:5.1.1-fpm-alpine
+    container_name: wordpress-serednytska
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      WORDPRESS_DB_HOST: db-serednytska:3306
+      WORDPRESS_DB_USER: ${MYSQL_USER}
+      WORDPRESS_DB_PASSWORD: ${MYSQL_PASSWORD}
+      WORDPRESS_DB_NAME: ${MYSQL_DATABASE}
+      # Адреса сайту береться з імені, за яким до нього звернулися,
+      # щоб сайт відкривався і з іншої віртуальної машини
+      WORDPRESS_CONFIG_EXTRA: |
+        define('WP_HOME', 'https://' . (isset($$_SERVER['HTTP_HOST']) ? $$_SERVER['HTTP_HOST'] : 'olena-serednytska.local'));
+        define('WP_SITEURL', WP_HOME);
+    volumes:
+      - wordpress:/var/www/html
+    networks:
+      - app-network
+
+  webserver-serednytska:
+    depends_on:
+      - wordpress-serednytska
+    image: nginx:1.15.12-alpine
+    container_name: webserver-serednytska
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "443:443"
+    volumes:
+      - wordpress:/var/www/html
+      - ./nginx-conf:/etc/nginx/conf.d
+    networks:
+      - app-network
+
+volumes:
+  wordpress:
+  dbdata:
+
+networks:
+  app-network:
+    driver: bridge

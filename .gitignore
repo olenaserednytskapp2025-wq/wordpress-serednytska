@@ -1,0 +1,5 @@
+.env
+nginx-conf/*.key
+nginx-conf/*.crt
+# screenshot with personal e-mail (kept only in the report)
+screenshots/wpw02-install-form.png
